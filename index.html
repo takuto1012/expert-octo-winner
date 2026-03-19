@@ -597,53 +597,92 @@ function switchTab(name) {
   document.getElementById('panel-' + name).classList.add('active');
 }
 
-// =================== FETCH (multiple CORS proxies) ===================
-async function fetchStooq(code) {
-  const url = `https://stooq.com/q/l/?s=${code}.jp&f=sd2noplhgvc1p2ee1b7v2y`;
+// =================== FETCH ===================
+// Wrap any URL through multiple CORS proxies, return raw text
+async function fetchViaProxy(targetUrl, timeout = 9000) {
   const proxies = [
-    `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
-    `https://corsproxy.io/?${encodeURIComponent(url)}`,
-    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+    u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+    u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
+    u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+    u => `https://thingproxy.freeboard.io/fetch/${u}`,
   ];
-
-  for (const proxy of proxies) {
+  for (const mkProxy of proxies) {
     try {
-      const r = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(mkProxy(targetUrl), { signal: AbortSignal.timeout(timeout) });
       if (!r.ok) continue;
-      const d = await r.json();
-      // allorigins wraps in {contents:...}, others return raw
-      const raw = d.contents || d;
-      const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
-      const lines = text.trim().split('\n');
-      if (lines.length < 2) continue;
-      const v = lines[1].split(',');
-      if (!v[3] || v[3] === 'N/A' || v[3] === '') continue;
-      return {
-        name: v[3] || '',
-        price: parseFloat(v[7]) || 0,
-        eps: parseFloat(v[11]) || 0,
-        bps: parseFloat(v[13]) || 0,
-        div: parseFloat(v[15]) || 0,
-        per: parseFloat(v[10]) || 0,
-        pbr: parseFloat(v[12]) || 0,
-        yield: parseFloat(v[16]) || 0,
-      };
+      const ct = r.headers.get('content-type') || '';
+      let text;
+      if (ct.includes('application/json')) {
+        const j = await r.json();
+        // allorigins wraps in {contents}
+        text = (typeof j.contents === 'string') ? j.contents : JSON.stringify(j);
+      } else {
+        text = await r.text();
+      }
+      if (text && text.length > 10) return text;
     } catch(e) { continue; }
   }
+  return null;
+}
 
-  // fallback: try Yahoo Finance (Japan)
+async function fetchStooq(code) {
+  // --- Source 1: Stooq CSV ---
+  try {
+    const url = `https://stooq.com/q/l/?s=${code}.jp&f=sd2noplhgvc1p2ee1b7v2y`;
+    const text = await fetchViaProxy(url);
+    if (text) {
+      const lines = text.trim().split('\n');
+      if (lines.length >= 2) {
+        const v = lines[1].split(',');
+        const price = parseFloat(v[7]);
+        if (v[3] && v[3] !== 'N/A' && v[3] !== '' && price > 0) {
+          return {
+            name:  v[3],
+            price: price,
+            eps:   parseFloat(v[11]) || 0,
+            bps:   parseFloat(v[13]) || 0,
+            div:   parseFloat(v[15]) || 0,
+            per:   parseFloat(v[10]) || 0,
+            pbr:   parseFloat(v[12]) || 0,
+          };
+        }
+      }
+    }
+  } catch(e) {}
+
+  // --- Source 2: Yahoo Finance v8 chart API ---
   try {
     const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${code}.T?interval=1d&range=1d`;
-    const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(yUrl)}`;
-    const r = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
-    if (r.ok) {
-      const d = await r.json();
-      const meta = JSON.parse(d.contents).chart?.result?.[0]?.meta;
-      if (meta) {
+    const text = await fetchViaProxy(yUrl);
+    if (text) {
+      const j = JSON.parse(text);
+      const meta = j?.chart?.result?.[0]?.meta;
+      if (meta && meta.regularMarketPrice) {
         return {
-          name: meta.longName || meta.shortName || '',
-          price: meta.regularMarketPrice || 0,
-          eps: 0, bps: 0, div: 0, per: 0, pbr: 0, yield: 0
+          name:  meta.longName || meta.shortName || code,
+          price: meta.regularMarketPrice,
+          eps:   0, bps: 0, div: 0, per: 0, pbr: 0,
+        };
+      }
+    }
+  } catch(e) {}
+
+  // --- Source 3: Yahoo Finance v7 quote (more fields) ---
+  try {
+    const yUrl2 = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${code}.T&fields=shortName,regularMarketPrice,trailingEps,bookValue,trailingAnnualDividendRate,trailingPE,priceToBook`;
+    const text = await fetchViaProxy(yUrl2);
+    if (text) {
+      const j = JSON.parse(text);
+      const q = j?.quoteResponse?.result?.[0];
+      if (q && q.regularMarketPrice) {
+        return {
+          name:  q.shortName || q.longName || code,
+          price: q.regularMarketPrice || 0,
+          eps:   q.trailingEps || 0,
+          bps:   q.bookValue || 0,
+          div:   q.trailingAnnualDividendRate || 0,
+          per:   q.trailingPE || 0,
+          pbr:   q.priceToBook || 0,
         };
       }
     }
@@ -657,17 +696,19 @@ async function fetchSingle() {
   const code = document.getElementById('s_code').value.trim();
   const st = document.getElementById('s_status');
   if (!code || code.length < 4) { showStatus(st, 'err', '証券コードを4桁で入力してください'); return; }
-  showStatus(st, 'loading', '⏳ データ取得中... (複数のソースを試みています)');
+  showStatus(st, 'loading', '⏳ 取得中... Stooq → Yahoo Finance の順で試しています（最大30秒）');
   try {
     const d = await fetchStooq(code);
-    if (d.name) document.getElementById('s_name').value = d.name;
+    if (d.name)  document.getElementById('s_name').value  = d.name;
     if (d.price) document.getElementById('s_price').value = d.price;
-    if (d.eps)   document.getElementById('s_eps').value = d.eps;
-    if (d.bps)   document.getElementById('s_bps').value = d.bps;
-    if (d.div)   document.getElementById('s_div').value = d.div;
-    showStatus(st, 'ok', '✅ 取得完了！空欄の項目は手入力してください。');
+    if (d.eps)   document.getElementById('s_eps').value   = d.eps;
+    if (d.bps)   document.getElementById('s_bps').value   = d.bps;
+    if (d.div)   document.getElementById('s_div').value   = d.div;
+    const missing = [!d.eps && 'EPS', !d.bps && 'BPS', !d.div && '配当'].filter(Boolean);
+    const hint = missing.length ? `　※ ${missing.join('・')} は手入力してください` : '';
+    showStatus(st, 'ok', `✅ 取得完了！${hint}`);
   } catch(e) {
-    showStatus(st, 'err', '❌ 自動取得できませんでした。すべての項目を手入力してください。\nヒント：上場廃止・ETF・外国株はデータが取れない場合があります。');
+    showStatus(st, 'err', '❌ 自動取得できませんでした。\n理由: CORSプロキシが利用不可、または無効なコードの可能性があります。\n→ 各項目を手入力して「分析を実行」を押してください。');
   }
 }
 
