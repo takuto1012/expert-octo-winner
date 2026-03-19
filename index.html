@@ -3,262 +3,171 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>銘柄分析ツール Pro (Auto-Fill Edition)</title>
+    <title>銘柄分析ツール Pro V3</title>
     <style>
-        /* CSSはご提示のものをそのまま継承し、検索窓のスタイルのみ追加 */
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap');
-        :root { --bg: #0d0f14; --bg2: #13161e; --bg3: #1a1e28; --border: #252a38; --border2: #2e3447; --text: #e8eaf0; --text-sub: #7a8099; --text-muted: #4a5068; --accent: #4ade80; --accent-dim: #1a3d28; --blue: #60a5fa; --blue-dim: #1a2d4a; --purple: #a78bfa; --purple-dim: #2d1f4a; --warn: #fbbf24; --warn-dim: #3d2f0a; --red: #f87171; --red-dim: #3d1a1a; }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=DM+Mono:wght@500&display=swap');
+        :root { --bg: #0d0f14; --bg2: #13161e; --bg3: #1a1e28; --border: #252a38; --text: #e8eaf0; --text-muted: #7a8099; --accent: #4ade80; --accent-dim: #1a3d28; --red: #f87171; --blue: #60a5fa; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 13px; line-height: 1.6; }
-        .app { max-width: 960px; margin: 0 auto; padding: 24px 16px 100px; }
-        .app-header { padding: 0 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
-        .app-header h1 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .app-header .sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+        body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.6; padding: 16px; }
+        .app { max-width: 600px; margin: 0 auto; }
+        .header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .header h1 { font-size: 18px; color: var(--accent); }
         
-        /* 検索セクション */
-        .search-section { background: var(--bg2); border: 2px solid var(--accent); border-radius: 16px; padding: 20px; margin-bottom: 24px; display: flex; gap: 12px; align-items: flex-end; }
-        .search-field { flex: 1; }
-        .btn-fetch { padding: 10px 20px; background: var(--accent); color: #0a1a10; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; height: 38px; }
-        .btn-fetch:hover { opacity: 0.8; }
-        .status-msg { font-size: 11px; margin-top: 8px; color: var(--accent); min-height: 16px; }
+        /* 検索窓 */
+        .search-box { background: var(--bg2); border: 2px solid var(--accent); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+        .search-row { display: flex; gap: 8px; }
+        input { flex: 1; padding: 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 16px; }
+        button { padding: 10px 16px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-fetch { background: var(--accent); color: #000; }
+        .status { font-size: 11px; margin-top: 8px; color: var(--accent); min-height: 1.2em; }
 
-        .input-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
-        .section-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-        .section-title::before { content: ''; display: inline-block; width: 2px; height: 12px; background: var(--accent); border-radius: 2px; }
-        .field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
-        .field-grid.wide { grid-template-columns: 1fr 1fr; }
-        .field { display: flex; flex-direction: column; gap: 5px; }
-        .field.span2 { grid-column: span 2; }
-        label { font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.03em; }
-        input, select, textarea { font-family: 'Noto Sans JP', sans-serif; font-size: 13px; padding: 9px 12px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); outline: none; width: 100%; }
-        input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(74,222,128,0.1); }
-        .divider { height: 1px; background: var(--border); margin: 20px 0; }
-        .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-        .chip { font-size: 11px; font-family: 'DM Mono', monospace; padding: 5px 12px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 20px; color: var(--text-sub); cursor: pointer; }
-        .btn-run { width: 100%; font-size: 15px; font-weight: 700; padding: 15px; background: var(--accent); color: #0a1a10; border: none; border-radius: 12px; cursor: pointer; }
+        /* 入力フォーム */
+        .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+        label { font-size: 10px; color: var(--text-muted); font-weight: bold; }
         
-        /* Results Styles (継承) */
-        .results { display: none; }
-        .results.show { display: block; }
-        .hero { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 16px; }
-        .hero-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-        .hero-name { font-family: 'Syne', sans-serif; font-size: 21px; font-weight: 800; }
-        .hero-price { text-align: right; font-family: 'DM Mono', monospace; font-size: 26px; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-        .kpi { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-        .kpi-l { font-size: 10px; color: var(--text-muted); }
-        .kpi-v { font-family: 'DM Mono', monospace; font-size: 14px; }
-        .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
-        .tab-btn { padding: 10px 16px; background: none; border: none; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
-        .tab-btn.on { color: var(--accent); border-bottom-color: var(--accent); }
-        .tab-body { background: var(--bg2); border: 1px solid var(--border); border-top: none; padding: 22px; display: none; border-radius: 0 0 16px 16px; }
-        .tab-body.on { display: block; }
-        .panel { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
-        .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 155px; padding-top: 20px; }
-        .bc-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
-        .bc-bar { width: 100%; border-radius: 4px 4px 0 0; min-height: 4px; }
-        .bc-bar.bear { background: #f87171; }
-        .bc-bar.cur { background: #60a5fa; }
-        .bc-bar.base { background: #4ade80; }
-        .bc-bar.bull { background: #a78bfa; }
-        .fv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .fv-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+        .btn-run { width: 100%; padding: 14px; background: var(--blue); color: #fff; font-size: 15px; margin-top: 10px; }
+
+        /* 結果表示 */
+        #results { display: none; margin-top: 20px; }
+        .hero { background: var(--bg3); padding: 20px; border-radius: 12px; border-left: 4px solid var(--accent); margin-bottom: 16px; }
+        .price-val { font-family: 'DM Mono', monospace; font-size: 32px; font-weight: bold; }
+        .fv-card { background: var(--bg2); border: 1px solid var(--border); padding: 12px; border-radius: 8px; margin-top: 8px; }
         .pos { color: var(--accent); } .neg { color: var(--red); }
-        .callout { border-radius: 10px; padding: 16px; margin-bottom: 14px; font-size: 13px; }
-        .callout.green { background: var(--accent-dim); color: var(--text); border: 1px solid rgba(74,222,128,0.2); }
-        .ht { width: 100%; border-collapse: collapse; }
-        .ht th { text-align: left; padding: 8px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
-        .ht td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
-        .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; }
-        .badge.up { background: var(--accent-dim); color: var(--accent); }
-        .badge.dn { background: var(--red-dim); color: var(--red); }
+        .ai-box { background: var(--accent-dim); color: var(--accent); padding: 15px; border-radius: 8px; font-size: 13px; margin-top: 15px; border: 1px solid rgba(74,222,128,0.2); }
     </style>
 </head>
 <body>
+
 <div class="app">
-    <div class="app-header">
-        <h1>銘柄分析ツール Pro</h1>
-        <div class="sub">証券コードを入力してデータを自動取得 → 高度な財務分析を実行</div>
+    <div class="header">
+        <h1>📊 銘柄分析ツール V3</h1>
+        <p style="font-size:10px; color:var(--text-muted)">多摩川HDのような爆増銘柄を探すための簡易分析</p>
     </div>
 
-    <!-- 🌟 追加: 自動検索セクション -->
-    <div class="search-section">
-        <div class="search-field">
-            <label>証券コードを入力 (日本株)</label>
-            <input id="search_code" type="text" placeholder="例: 7203" onkeypress="if(event.key==='Enter') fetchStockData()">
-            <div id="fetch_status" class="status-msg"></div>
+    <div class="search-box">
+        <label>証券コード (例: 6838)</label>
+        <div class="search-row">
+            <input id="code" type="number" pattern="\d*" placeholder="4桁のコード">
+            <button class="btn-fetch" onclick="fetchData()">データ取得</button>
         </div>
-        <button class="btn-fetch" onclick="fetchStockData()">📡 データ取得</button>
+        <div id="status" class="status"></div>
     </div>
 
-    <!-- INPUT FORM -->
-    <div class="input-card">
-        <div class="section-title">基本情報</div>
-        <div class="field-grid">
-            <div class="field span2"><label>銘柄名 / コード</label><input id="f_name"></div>
-            <div class="field"><label>業種</label><input id="f_industry"></div>
-            <div class="field"><label>市場</label><input id="f_market"></div>
-        </div>
-        <div class="field-grid">
-            <div class="field"><label>現在株価</label><input id="f_price" type="number"></div>
-            <div class="field"><label>予想EPS</label><input id="f_eps" type="number"></div>
-            <div class="field"><label>実績BPS</label><input id="f_bps" type="number"></div>
+    <div class="card">
+        <div class="field"><label>銘柄名</label><input id="f_name"></div>
+        <div class="grid">
+            <div class="field"><label>株価</label><input id="f_price" type="number"></div>
+            <div class="field"><label>予想EPS (利益)</label><input id="f_eps" type="number"></div>
+            <div class="field"><label>実績BPS (純資産)</label><input id="f_bps" type="number"></div>
             <div class="field"><label>予想配当</label><input id="f_div" type="number"></div>
-            <div class="field"><label>予想PER</label><input id="f_per" type="number" step="0.01"></div>
-            <div class="field"><label>実績PBR</label><input id="f_pbr" type="number" step="0.01"></div>
-            <div class="field"><label>ROE (%)</label><input id="f_roe" type="number" step="0.1"></div>
-            <div class="field"><label>時価総額(億)</label><input id="f_cap" type="number"></div>
         </div>
-        <div class="divider"></div>
-        <div class="section-title">DCF & ストレス設定</div>
-        <div class="field-grid">
-            <div class="field"><label>WACC (%)</label><input id="f_wacc" value="10.5"></div>
-            <div class="field"><label>永久成長率 (%)</label><input id="f_tv" value="3.0"></div>
-            <div class="field"><label>インバウンド比率</label><input id="f_inbound" value="0"></div>
-        </div>
-        <button class="btn-run" id="runBtn" onclick="runAnalysis()">🔍 分析を実行する</button>
+        <p style="font-size:9px; color:var(--text-muted); margin: 5px 0;">※空欄は手入力して「分析」を押してください</p>
+        <button class="btn-run" onclick="runAnalysis()">🔍 割安度を分析する</button>
     </div>
 
-    <!-- RESULTS (構造はご提示のものを維持) -->
-    <div class="results" id="results">
-        <div class="hero" id="heroBox">
-            <div class="hero-top">
-                <div><div class="hero-name" id="heroName"></div><div id="heroMeta"></div></div>
-                <div class="hero-price" id="heroPrice"></div>
-            </div>
-            <div class="kpi-grid" id="kpiGrid"></div>
+    <div id="results">
+        <div class="hero">
+            <div id="res_name" style="font-size:14px; color:var(--text-muted)"></div>
+            <div id="res_price" class="price-val"></div>
+            <div id="res_kpi" style="font-size:12px; margin-top:5px;"></div>
         </div>
-        <div class="tabs">
-            <button class="tab-btn on" onclick="showTab('valuation',this)">📊 フェアバリュー</button>
-            <button class="tab-btn" onclick="showTab('stress',this)">🛢️ 耐性評価</button>
+        
+        <div class="card">
+            <h3 style="font-size:12px; margin-bottom:10px;">目標株価の試算</h3>
+            <div id="fv_list"></div>
         </div>
-        <div class="tab-body on" id="tb-valuation"></div>
-        <div class="tab-body" id="tb-stress"></div>
+
+        <div id="ai_comment" class="ai-box"></div>
     </div>
 </div>
 
 <script>
-// 🌟 外部APIから株価情報を取得する関数
-async function fetchStockData() {
-    const code = document.getElementById('search_code').value.trim();
+async function fetchData() {
+    const code = document.getElementById('code').value;
+    const status = document.getElementById('status');
     if(!code) return;
-    
-    const status = document.getElementById('fetch_status');
-    status.textContent = "⏳ Stooqからデータを取得中...";
-    status.style.color = "var(--accent)";
 
+    status.textContent = "⏳ 取得中...";
     try {
-        // StooqのCSVエンドポイントを利用 (日本株は .jp)
-        // CORS回避のため allorigins プロキシを経由
-        const target = `https://stooq.com/q/l/?s=${code}.jp&f=sd2noplhgvc1p2ee1b7v2y`;
-        const url = `https://api.allorigins.win/get?url=${encodeURIComponent(target)}`;
-        
-        const response = await fetch(url);
-        const data = await response.json();
-        
-        // CSVパース (Symbol,Date,Time,Name,Open,High,Low,Close,Volume,Change,PctChg,EPS,EPS1,BPS,V2,Yield)
-        const csv = data.contents;
-        const rows = csv.split('\n');
-        const v = rows[1].split(',');
+        const url = `https://api.allorigins.win/get?url=${encodeURIComponent(`https://stooq.com/q/l/?s=${code}.jp&f=sd2noplhgvc1p2ee1b7v2y`)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const v = data.contents.split('\n')[1].split(',');
 
-        if(v.length < 5 || v[3] === 'N/A') {
-            throw new Error("銘柄が見つかりませんでした");
-        }
+        if(!v || v[3] === 'N/A') throw new Error("銘柄が見つかりません");
 
-        // フォームへの自動入力
-        document.getElementById('f_name').value = `${v[3]} / ${code}`;
-        document.getElementById('f_price').value = parseFloat(v[7]);
-        document.getElementById('f_eps').value = v[11] !== 'N/A' ? parseFloat(v[11]) : 0;
-        document.getElementById('f_bps').value = v[13] !== 'N/A' ? parseFloat(v[13]) : 0;
+        document.getElementById('f_name').value = v[3];
+        document.getElementById('f_price').value = parseFloat(v[7]) || 0;
         
-        const yieldVal = v[15] !== 'N/A' ? parseFloat(v[15]) : 0;
-        document.getElementById('f_div').value = Math.round(parseFloat(v[7]) * (yieldVal/100));
+        // データがN/Aの場合は0を入れる（手入力しやすくするため）
+        const eps = parseFloat(v[11]) || parseFloat(v[12]) || 0;
+        const bps = parseFloat(v[13]) || 0;
+        const yieldP = parseFloat(v[15]) || 0;
 
-        // 推定計算
-        const price = parseFloat(v[7]);
-        const eps = parseFloat(v[11]);
-        const bps = parseFloat(v[13]);
-        if(eps > 0) document.getElementById('f_per').value = (price / eps).toFixed(2);
-        if(bps > 0) document.getElementById('f_pbr').value = (price / bps).toFixed(2);
-        if(eps > 0 && bps > 0) document.getElementById('f_roe').value = ((eps / bps) * 100).toFixed(1);
+        document.getElementById('f_eps').value = eps;
+        document.getElementById('f_bps').value = bps;
+        document.getElementById('f_div').value = Math.round((parseFloat(v[7]) * yieldP / 100)) || 0;
 
-        status.textContent = "✅ 取得完了！";
-        
-        // 自動で分析も実行
+        status.textContent = "✅ 取得完了！(空欄があれば手入力してください)";
         runAnalysis();
-
-    } catch (error) {
-        status.textContent = "❌ エラー: " + error.message;
-        status.style.color = "var(--red)";
+    } catch (e) {
+        status.textContent = "❌ 取得失敗。手入力してください。";
     }
 }
 
-// 既存の分析ロジック (簡易版)
 function runAnalysis() {
-    const D = {
-        name: document.getElementById('f_name').value,
-        price: parseFloat(document.getElementById('f_price').value),
-        eps: parseFloat(document.getElementById('f_eps').value),
-        bps: parseFloat(document.getElementById('f_bps').value),
-        per: parseFloat(document.getElementById('f_per').value),
-        pbr: parseFloat(document.getElementById('f_pbr').value),
-        roe: parseFloat(document.getElementById('f_roe').value),
-        div: parseFloat(document.getElementById('f_div').value),
-        dy: (parseFloat(document.getElementById('f_div').value) / parseFloat(document.getElementById('f_price').value) * 100).toFixed(2)
-    };
+    const p = parseFloat(document.getElementById('f_price').value);
+    const eps = parseFloat(document.getElementById('f_eps').value);
+    const bps = parseFloat(document.getElementById('f_bps').value);
+    const div = parseFloat(document.getElementById('f_div').value);
+    const name = document.getElementById('f_name').value;
 
-    document.getElementById('results').classList.add('show');
-    document.getElementById('heroName').textContent = D.name;
-    document.getElementById('heroPrice').textContent = "¥" + D.price.toLocaleString();
+    if(!p || !eps) { alert("株価と予想EPSを入力してください"); return; }
+
+    const per = (p / eps).toFixed(1);
+    const pbr = bps ? (p / bps).toFixed(2) : "—";
     
-    document.getElementById('kpiGrid').innerHTML = `
-        <div class="kpi"><div class="kpi-l">PER</div><div class="kpi-v">${D.per}倍</div></div>
-        <div class="kpi"><div class="kpi-l">PBR</div><div class="kpi-v">${D.pbr}倍</div></div>
-        <div class="kpi"><div class="kpi-l">利回り</div><div class="kpi-v">${D.dy}%</div></div>
-        <div class="kpi"><div class="kpi-l">ROE</div><div class="kpi-v">${D.roe}%</div></div>
-        <div class="kpi"><div class="kpi-l">EPS</div><div class="kpi-v">¥${D.eps}</div></div>
-    `;
+    document.getElementById('results').style.display = "block";
+    document.getElementById('res_name').textContent = name;
+    document.getElementById('res_price').textContent = "¥" + p.toLocaleString();
+    document.getElementById('res_kpi').textContent = `PER: ${per}倍 / PBR: ${pbr}倍 / 配当: ¥${div}`;
 
-    renderValuation(D);
-}
+    // フェアバリュー計算
+    const fv15 = eps * 15;
+    const fv20 = eps * 20;
+    const upside = (((fv15 / p) - 1) * 100).toFixed(0);
 
-function renderValuation(D) {
-    const fvPER = D.eps * 15;
-    const fvPBR = D.bps * 1.0;
-    const avg = (fvPER + fvPBR) / 2;
-    const upside = ((avg / D.price - 1) * 100).toFixed(0);
-
-    document.getElementById('tb-valuation').innerHTML = `
-        <div class="panel">
-            <div class="section-title">フェアバリュー試算</div>
-            <div class="fv-grid">
-                <div class="fv-card"><div class="fv-m">PER法 (15x)</div><div class="fv-p">¥${Math.round(fvPER).toLocaleString()}</div></div>
-                <div class="fv-card"><div class="fv-m">PBR法 (1.0x)</div><div class="fv-p">¥${Math.round(fvPBR).toLocaleString()}</div></div>
+    let html = `
+        <div class="fv-card">
+            <div style="font-size:11px; color:var(--text-muted)">PER 15倍 (標準)</div>
+            <div style="font-size:18px; font-weight:bold;">¥${Math.round(fv15).toLocaleString()}</div>
+            <div class="${upside > 0 ? 'pos' : 'neg'}" style="font-size:12px; font-weight:bold;">
+                期待値: ${upside > 0 ? '+' : ''}${upside}%
             </div>
         </div>
-        <div class="callout green">
-            <strong>結論:</strong> 複数モデルによる中央値は <strong>¥${Math.round(avg).toLocaleString()}</strong> です。
-            現在値に対して <strong>${upside}%</strong> の ${upside > 0 ? '割安' : '割高'} 水準です。
+        <div class="fv-card">
+            <div style="font-size:11px; color:var(--text-muted)">PER 20倍 (成長・爆増時)</div>
+            <div style="font-size:18px; font-weight:bold;">¥${Math.round(fv20).toLocaleString()}</div>
         </div>
     `;
-}
+    document.getElementById('fv_list').innerHTML = html;
 
-function showTab(name, btn) {
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
-    document.querySelectorAll('.tab-body').forEach(b=>b.classList.remove('on'));
-    btn.classList.add('on');
-    document.getElementById('tb-'+name).classList.add('on');
-}
+    // 簡易AI診断
+    let ai = `<strong>🤖 診断結果:</strong><br>`;
+    if(per < 10) ai += "・現在の株価は非常に割安です。利益成長があれば多摩川HDのような急騰が期待できます。";
+    else if(per < 18) ai += "・妥当な株価水準です。決算でのポジティブサプライズを待ちたい銘柄です。";
+    else ai += "・期待値が先行しています。高値掴みに注意し、押し目を狙いましょう。";
+    
+    if(upside > 30) ai += "<br>・目標株価まで30%以上の乖離があり、投資妙味が大きいです。";
 
-// URLパラメータに code=7203 等があれば自動実行
-window.onload = () => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if(code) {
-        document.getElementById('search_code').value = code;
-        fetchStockData();
-    }
-};
+    document.getElementById('ai_comment').innerHTML = ai;
+    
+    // スクロール
+    document.getElementById('results').scrollIntoView({behavior:'smooth'});
+}
 </script>
+
 </body>
 </html>
