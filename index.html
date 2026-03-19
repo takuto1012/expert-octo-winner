@@ -1008,7 +1008,7 @@ async function fetchCompareRow(id) {
   const code = document.getElementById(`cc_${id}`)?.value.trim();
   const st   = document.getElementById(`cs_${id}`);
   if (!code || code.length < 4) { showStatus(st, 'err', '4桁で入力'); return; }
-  showStatus(st, 'loading', '⏳ 取得中...');
+  showStatus(st, 'loading', '⏳ 取得中... Stooq → Yahoo の順で試行');
   try {
     const d = await fetchStooq(code);
     if (d.name)  document.getElementById(`cn_${id}`).value = d.name;
@@ -1016,9 +1016,10 @@ async function fetchCompareRow(id) {
     if (d.eps)   document.getElementById(`ce_${id}`).value = d.eps;
     if (d.bps)   document.getElementById(`cb_${id}`).value = d.bps;
     if (d.div)   document.getElementById(`cd_${id}`).value = d.div;
-    showStatus(st, 'ok', '✅ 完了');
+    const missing = [!d.eps && 'EPS', !d.bps && 'BPS', !d.div && '配当'].filter(Boolean);
+    showStatus(st, 'ok', missing.length ? `✅ 完了 (${missing.join('・')}は手入力)` : '✅ 完了');
   } catch(e) {
-    showStatus(st, 'err', '❌ 取得失敗。手入力してください');
+    showStatus(st, 'err', '❌ 取得失敗。株価・EPS等を手入力してください');
   }
 }
 
